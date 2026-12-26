@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: attendance_db
+      POSTGRES_USER: attendai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-attendai_change_me_in_prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U attendai -d attendance_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://attendai:${POSTGRES_PASSWORD:-attendai_change_me_in_prod}@db:5432/attendance_db
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env before running docker compose}
+      BIOMETRIC_ENCRYPTION_KEY: ${BIOMETRIC_ENCRYPTION_KEY:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      AUTO_DOWNLOAD_MODELS: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@campus.edu}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@ChangeMe123}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+
+volumes:
+  pgdata:

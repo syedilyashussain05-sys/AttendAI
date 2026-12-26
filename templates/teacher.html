@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}Teacher Portal — AttendAI{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Teacher Workspace</h2>
+      <p class="text-muted small mb-0">
+        {% if user_branch_label %}<span class="badge bg-soft-primary me-1">{{ user_branch_label }}</span>{% endif %}
+        Approve students, launch GPS-fenced attendance sessions, track percentages &amp; export CSV reports.
+      </p>
+    </div>
+    <button class="btn btn-outline-secondary btn-sm align-self-start align-self-md-auto" id="teacherRefreshBtn">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh Data
+    </button>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <ul class="nav nav-pills portal-nav gap-2 mb-4" id="teacherTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tOverview" type="button"><i class="bi bi-grid"></i>Overview</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tRequests" type="button"><i class="bi bi-inbox-fill"></i>Pending Requests <span class="badge bg-warning text-dark ms-1 d-none" id="pendingRequestsNavBadge">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tSessions" type="button"><i class="bi bi-geo-alt-fill"></i>Sessions &amp; GPS</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tApprovals" type="button"><i class="bi bi-person-check"></i>Students &amp; Approvals <span class="badge bg-warning text-dark ms-1 d-none" id="pendingNavBadge">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tReports" type="button"><i class="bi bi-bar-chart-line"></i>Reports &amp; CSV</button></li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- OVERVIEW -->
+    <div class="tab-pane fade show active" id="tOverview">
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-primary"><i class="bi bi-book"></i></div><div><div class="h4 fw-bold mb-0" id="tKpiSubjects">0</div><div class="small text-muted">My Subjects</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-success"><i class="bi bi-broadcast"></i></div><div><div class="h4 fw-bold mb-0" id="tKpiActive">0</div><div class="small text-muted">Live Sessions</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-warning"><i class="bi bi-person-exclamation"></i></div><div><div class="h4 fw-bold mb-0" id="tKpiPending">0</div><div class="small text-muted">Pending Students</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-info"><i class="bi bi-check2-square"></i></div><div><div class="h4 fw-bold mb-0" id="tKpiRecords">0</div><div class="small text-muted">Total Marks</div></div></div></div>
+      </div>
+
+      <div class="card-clean p-4">
+        <h5 class="fw-bold mb-3">My Assigned Subjects</h5>
+        <div class="row g-3" id="teacherSubjectsCards">
+          <div class="col-12 text-muted small">Loading subjects...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PENDING STUDENT REQUESTS -->
+    <div class="tab-pane fade" id="tRequests">
+      <div class="card-clean p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-person-plus text-primary me-2"></i>Student Approval Requests</h5>
+            <div class="small text-muted">Students who selected you in the Teacher Directory for approval. Review details, then Accept or Reject.</div>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" id="refreshTeacherRequestsBtn">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </button>
+        </div>
+        <div id="pendingRequestsList" class="d-grid gap-3">
+          <div class="text-muted small py-3">Loading pending requests...</div>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <h5 class="fw-bold mb-1">Other Pending Students in Your Branch</h5>
+        <div class="small text-muted mb-3">Students registered directly or by an administrator who have not sent a teacher request yet.</div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Student</th><th>USN</th><th>Sem / Branch</th><th>Section / Department</th><th class="text-end">Action</th></tr>
+            </thead>
+            <tbody id="legacyPendingStudentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SESSIONS & GPS -->
+    <div class="tab-pane fade" id="tSessions">
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="card-clean p-4 h-100">
+            <h5 class="fw-bold mb-1"><i class="bi bi-plus-circle text-primary me-2"></i>Create Attendance Session</h5>
+            <p class="small text-muted mb-3">Pin classroom GPS, set allowed radius and duration. Students verify within this geofence.</p>
+
+            <form id="createSessionForm">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Subject *</label>
+                <select class="form-select" id="sessSubject" required>
+                  <option value="">Select assigned subject...</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Session Title *</label>
+                <input type="text" class="form-control" id="sessTitle" value="Classroom Lecture" required minlength="2">
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Radius (meters) *</label>
+                  <input type="number" class="form-control" id="sessRadius" min="10" max="2000" value="{{ default_radius }}" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Duration (min) *</label>
+                  <input type="number" class="form-control" id="sessDuration" min="2" max="300" value="{{ default_duration }}" required>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">Classroom GPS Location *</label>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" id="useMyLocationBtn">
+                  <i class="bi bi-crosshair me-1"></i>Use My GPS
+                </button>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <input type="number" step="any" class="form-control form-control-sm font-mono" id="sessLat" placeholder="Latitude" required>
+                </div>
+                <div class="col-6">
+                  <input type="number" step="any" class="form-control form-control-sm font-mono" id="sessLng" placeholder="Longitude" required>
+                </div>
+              </div>
+              <div id="teacherMap" class="mb-2"></div>
+              <div class="form-text mb-3" id="gpsPickHint">Click "Use My GPS" or tap anywhere on the map to pin the classroom.</div>
+
+              <button type="submit" class="btn btn-primary w-100 fw-semibold" id="createSessionBtn">
+                <i class="bi bi-broadcast me-1"></i>Start Live Session
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="card-clean p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="fw-bold mb-0">Attendance Sessions</h5>
+              <span class="small text-muted">Auto-countdown timers</span>
+            </div>
+            <div id="sessionsList" class="d-grid gap-3">
+              <div class="text-muted small text-center py-4">Loading sessions...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENT APPROVALS & REGISTRATION -->
+    <div class="tab-pane fade" id="tApprovals">
+      <div class="card-clean p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Students &amp; Registration Approvals</h5>
+            <div class="small text-muted">
+              Showing students in your assigned branch{% if user.branch %} (<strong>{{ user.branch }}</strong>){% endif %}.
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#teacherStudentModal" id="teacherNewStudentBtn"{% if not user.branch %} disabled title="Admin must assign a branch to your account first"{% endif %}>
+            <i class="bi bi-person-plus me-1"></i>Add Student
+          </button>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <select id="stuFilterStatus" class="form-select form-select-sm" style="width:130px;">
+            <option value="">All Statuses</option>
+            <option value="pending" selected>Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <select id="stuFilterBranch" class="form-select form-select-sm bg-light" style="width:155px;" disabled title="Locked to your assigned branch">
+            {% if user.branch %}
+            <option value="{{ user.branch }}" selected>{{ user.branch }} (Assigned)</option>
+            {% else %}
+            <option value="" selected>No Branch Assigned</option>
+            {% endif %}
+          </select>
+          <select id="stuFilterSemester" class="form-select form-select-sm" style="width:115px;">
+            <option value="">All Sems</option>
+            {% for s in range(1, 9) %}
+            <option value="{{ s }}">Sem {{ s }}</option>
+            {% endfor %}
+          </select>
+          <input type="search" id="stuSearch" class="form-control form-control-sm" placeholder="Search name / USN" style="width:180px;">
+          <button class="btn btn-outline-primary btn-sm" id="stuFilterBtn">Filter</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Student</th><th>USN</th><th>Sem / Branch</th><th>Face Enrolled</th><th>Approval</th><th>Subjects</th><th class="text-end">Action</th></tr>
+            </thead>
+            <tbody id="teacherStudentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORTS & CSV -->
+    <div class="tab-pane fade" id="tReports">
+      <div class="card-clean p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Subject-Wise Attendance Percentages</h5>
+            <div class="small text-muted" id="reportSubjectMeta">Select a subject to view student attendance summaries.</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <select id="reportSubjectSelect" class="form-select form-select-sm" style="min-width:220px;"></select>
+            <button class="btn btn-success btn-sm" id="downloadSubjectCsvBtn" disabled>
+              <i class="bi bi-file-earmark-spreadsheet me-1"></i>Download Summary CSV
+            </button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>USN</th><th>Student Name</th><th>Face</th><th>Attended</th><th>Total</th><th>Percentage</th><th>Status</th></tr>
+            </thead>
+            <tbody id="subjectPctBody">
+              <tr><td colspan="7" class="text-center text-muted py-4">Choose a subject above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Student Modal (Teacher - Locked to Assigned Branch) -->
+<div class="modal fade" id="teacherStudentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" id="teacherStudentForm" novalidate>
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0"><i class="bi bi-person-plus text-primary me-2"></i>Add Student</h5>
+          <div class="small text-muted">Students added here are automatically approved for your assigned branch.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="teacherStuAlert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="teacherStuName">Full Name *</label>
+            <input type="text" class="form-control" id="teacherStuName" placeholder="e.g. Karthik Shetty" required minlength="2" maxlength="120">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="teacherStuUsn">USN / Student ID *</label>
+            <input type="text" class="form-control text-uppercase font-mono" id="teacherStuUsn" placeholder="e.g. 1BG22CS046" required minlength="3" maxlength="32">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="teacherStuSemester">Semester *</label>
+            <select class="form-select" id="teacherStuSemester" required>
+              <option value="">Select semester...</option>
+              {% for s in range(1, 9) %}<option value="{{ s }}">Semester {{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="teacherStuBranch">Branch (Assigned) *</label>
+            <select class="form-select bg-light" id="teacherStuBranch" data-assigned-branch="{{ user.branch or '' }}" disabled>
+              {% for b in branches %}
+              <option value="{{ b.code }}"{% if user.branch == b.code %} selected{% endif %}>{{ b.label }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">
+              <i class="bi bi-lock-fill me-1"></i>Teachers can only add students to their assigned branch ({{ user.branch or "Unassigned" }}).
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold" for="teacherStuEmail">Institutional Email *</label>
+            <input type="email" class="form-control" id="teacherStuEmail" placeholder="student@campus.edu" required maxlength="160" autocomplete="email">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="teacherStuPassword">Password *</label>
+            <div class="password-field-wrap">
+              <input type="password" class="form-control" id="teacherStuPassword" placeholder="Min. 8 characters" required minlength="8" maxlength="128" autocomplete="new-password">
+              <button class="password-toggle-btn" type="button" data-toggle-password="teacherStuPassword" aria-label="Show password" aria-pressed="false" title="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="teacherStuConfirm">Confirm Password *</label>
+            <div class="password-field-wrap">
+              <input type="password" class="form-control" id="teacherStuConfirm" placeholder="Re-enter password" required minlength="8" maxlength="128" autocomplete="new-password">
+              <button class="password-toggle-btn" type="button" data-toggle-password="teacherStuConfirm" aria-label="Show confirm password" aria-pressed="false" title="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="teacherStuSaveBtn">
+          <i class="bi bi-person-check me-1"></i>Add Student
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Assign Subjects Modal (Teacher) -->
+<div class="modal fade" id="assignSubjectsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" id="assignSubjectsForm">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>Assign Subjects</h5>
+          <div class="small text-muted" id="assignSubjectsSubtitle">Select the subjects this student should attend.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="assignSubjectsAlert" class="alert alert-danger d-none py-2 small"></div>
+        <div id="assignSubjectsOptions" class="row g-2">
+          <div class="col-12 text-muted small">Loading subjects...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="assignSubjectsSaveBtn">
+          <i class="bi bi-check2-circle me-1"></i>Save Assignments
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Session Records Modal -->
+<div class="modal fade" id="sessionRecordsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="recModalTitle">Session Attendance Records</h5>
+          <div class="small text-muted" id="recModalSubtitle"></div>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="#" class="btn btn-success btn-sm" id="recModalCsvBtn"><i class="bi bi-download me-1"></i>Download CSV</a>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>USN</th><th>Student</th><th>Status</th><th>Time (UTC)</th><th>Face Match</th><th>Liveness</th><th>GPS Distance</th></tr>
+            </thead>
+            <tbody id="recModalBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/js/teacher.js?v=3"></script>
+{% endblock %}

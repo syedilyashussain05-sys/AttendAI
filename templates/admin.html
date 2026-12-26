@@ -1,0 +1,531 @@
+{% extends "base.html" %}
+{% block title %}Admin Console — AttendAI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Admin Control Center</h2>
+      <p class="text-muted small mb-0">Manage faculty accounts, branches, student approvals, subjects, and system security logs.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <span id="aiEngineBadge" class="badge bg-soft-slate px-3 py-2">
+        <i class="bi bi-cpu me-1"></i>Checking AI Engine...
+      </span>
+      <button class="btn btn-outline-secondary btn-sm" id="adminRefreshBtn">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <ul class="nav nav-pills portal-nav gap-2 mb-4" id="adminTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabOverview" type="button"><i class="bi bi-speedometer2"></i>Overview</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabTeachers" type="button"><i class="bi bi-person-badge"></i>Teachers</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabUsers" type="button"><i class="bi bi-people"></i>Users &amp; Students</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabSubjects" type="button"><i class="bi bi-book"></i>Subjects</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabSemesters" type="button"><i class="bi bi-calendar3"></i>Semesters</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabConnections" type="button"><i class="bi bi-link-45deg"></i>Approvals &amp; Assignments <span class="badge bg-warning text-dark ms-1 d-none" id="adminPendingBadge">0</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAudit" type="button"><i class="bi bi-journal-text"></i>Audit Logs</button></li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- OVERVIEW -->
+    <div class="tab-pane fade show active" id="tabOverview">
+      <div class="row g-3 mb-4" id="adminKpiGrid">
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-primary"><i class="bi bi-person-badge"></i></div><div><div class="h4 fw-bold mb-0" id="kpiTeachers">0</div><div class="small text-muted">Teachers</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-info"><i class="bi bi-mortarboard"></i></div><div><div class="h4 fw-bold mb-0" id="kpiStudents">0</div><div class="small text-muted">Students</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-warning"><i class="bi bi-hourglass-split"></i></div><div><div class="h4 fw-bold mb-0" id="kpiPending">0</div><div class="small text-muted">Pending Students</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-warning"><i class="bi bi-person-badge"></i></div><div><div class="h4 fw-bold mb-0" id="kpiPendingTeachers">0</div><div class="small text-muted">Pending Teachers</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-success"><i class="bi bi-book-half"></i></div><div><div class="h4 fw-bold mb-0" id="kpiSubjects">0</div><div class="small text-muted">Subjects</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-success"><i class="bi bi-person-check"></i></div><div><div class="h4 fw-bold mb-0" id="kpiEnrolled">0</div><div class="small text-muted">Faces Enrolled</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-primary"><i class="bi bi-broadcast"></i></div><div><div class="h4 fw-bold mb-0" id="kpiActiveSessions">0</div><div class="small text-muted">Live Sessions</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-slate"><i class="bi bi-calendar-check"></i></div><div><div class="h4 fw-bold mb-0" id="kpiTotalSessions">0</div><div class="small text-muted">Total Sessions</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-info"><i class="bi bi-clipboard2-check"></i></div><div><div class="h4 fw-bold mb-0" id="kpiRecords">0</div><div class="small text-muted">Marks Recorded</div></div></div></div>
+      </div>
+
+      <div class="card-clean p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Teachers Directory</h5>
+            <div class="small text-muted">Existing faculty accounts with assigned branches</div>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="jumpToTeachersBtn">
+            <i class="bi bi-person-badge me-1"></i>Manage Teachers
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Assigned Branch</th><th>Status</th></tr>
+            </thead>
+            <tbody id="overviewTeachersBody">
+              <tr><td colspan="4" class="text-center text-muted py-3">Loading teachers...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0">Recent Security &amp; System Events</h5>
+          <span class="small text-muted">RBAC &middot; Auth &middot; Biometric Events</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Time</th><th>Role</th><th>Action</th><th>Details</th><th>IP</th></tr>
+            </thead>
+            <tbody id="overviewAuditBody">
+              <tr><td colspan="5" class="text-center text-muted py-4">Loading events...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEACHERS -->
+    <div class="tab-pane fade" id="tabTeachers">
+      <div class="card-clean p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Teachers Management</h5>
+            <div class="small text-muted">Create, update, assign branch, deactivate, or reset teacher logins.</div>
+          </div>
+          <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#teacherModal" id="newTeacherBtn">
+            <i class="bi bi-plus-lg me-1"></i>Add Teacher
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Branch</th><th>Status</th><th>Created</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody id="teachersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="tab-pane fade" id="tabUsers">
+      <div class="card-clean p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">All Users &amp; Student Directory</h5>
+            <div class="small text-muted">Manage students across all seven branches, assign branches, or register new students.</div>
+          </div>
+          <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#adminStudentModal" id="newStudentBtn">
+            <i class="bi bi-person-plus me-1"></i>Add Student
+          </button>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <select id="userRoleFilter" class="form-select form-select-sm" style="width:125px;">
+            <option value="">All Roles</option>
+            <option value="student">Students</option>
+            <option value="teacher">Teachers</option>
+            <option value="admin">Admins</option>
+          </select>
+          <select id="userBranchFilter" class="form-select form-select-sm" style="width:165px;">
+            <option value="">All Branches</option>
+            {% for b in branches %}
+            <option value="{{ b.code }}">{{ b.code }} — {{ b.name }}</option>
+            {% endfor %}
+          </select>
+          <select id="userSemesterFilter" class="form-select form-select-sm" style="width:120px;">
+            <option value="">All Sems</option>
+            {% for s in range(1, 9) %}
+            <option value="{{ s }}">Sem {{ s }}</option>
+            {% endfor %}
+          </select>
+          <select id="userStatusFilter" class="form-select form-select-sm" style="width:135px;">
+            <option value="">All Approvals</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <input type="search" id="userSearchInput" class="form-control form-control-sm" placeholder="Search name / USN / email" style="width:200px;">
+          <button class="btn btn-outline-primary btn-sm" id="applyUserFilterBtn">Filter</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>User</th><th>Role</th><th>USN / Sem &middot; Branch</th><th>Approval</th><th>Face Data</th><th>Account</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBJECTS -->
+    <div class="tab-pane fade" id="tabSubjects">
+      <div class="card-clean p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Subjects &amp; Faculty Assignment</h5>
+            <div class="small text-muted">Assign subjects by branch and semester to teachers.</div>
+          </div>
+          <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#subjectModal" id="newSubjectBtn">
+            <i class="bi bi-plus-lg me-1"></i>Add Subject
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Code</th><th>Subject Name</th><th>Sem / Branch</th><th>Assigned Teacher</th><th>Sessions</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody id="subjectsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- APPROVALS & ASSIGNMENTS -->
+    <div class="tab-pane fade" id="tabConnections">
+      <div class="card-clean p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Teacher Registration Approvals</h5>
+            <div class="small text-muted">Review applications submitted through the Teacher Application page.</div>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" id="refreshConnectionsBtn"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+        </div>
+        <div id="adminTeacherApplications" class="d-grid gap-2">
+          <div class="text-muted small">Loading teacher applications...</div>
+        </div>
+      </div>
+
+      <div class="card-clean p-4 mb-4">
+        <h5 class="fw-bold mb-1">Student &rarr; Teacher Approval Requests</h5>
+        <div class="small text-muted mb-3">All requests submitted by students to approved faculty.</div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Student</th><th>USN / Sem &middot; Branch</th><th>Requested Teacher</th><th>Status</th><th>Submitted</th></tr>
+            </thead>
+            <tbody id="adminRequestsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <h5 class="fw-bold mb-1">Student Subject Assignments</h5>
+        <div class="small text-muted mb-3">Assign or remove subjects for approved students (teacher or administrator managed).</div>
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold" for="assignStudentSelect">Approved Student *</label>
+            <select class="form-select form-select-sm" id="assignStudentSelect"></select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold" for="assignSubjectSelect">Subject *</label>
+            <select class="form-select form-select-sm" id="assignSubjectSelect"></select>
+          </div>
+          <div class="col-md-2 d-grid">
+            <button class="btn btn-primary btn-sm" id="assignStudentSubjectBtn"><i class="bi bi-plus-lg me-1"></i>Assign</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Student</th><th>USN</th><th>Subject</th><th>Sem / Branch</th><th class="text-end">Action</th></tr>
+            </thead>
+            <tbody id="adminAssignmentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEMESTERS -->
+    <div class="tab-pane fade" id="tabSemesters">
+      <div class="card-clean p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Semester Management</h5>
+            <div class="small text-muted">Add, rename, activate/deactivate semesters. Semesters in use cannot be deleted; deactivate them instead.</div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="addSemesterBtn"><i class="bi bi-plus-lg me-1"></i>Add Semester</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Number</th><th>Name</th><th>Usage</th><th>Status</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody id="semestersTableBody">
+              <tr><td colspan="5" class="text-center text-muted py-3">Loading semesters...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIT LOGS -->
+    <div class="tab-pane fade" id="tabAudit">
+      <div class="card-clean p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0">Full Security Audit Log</h5>
+          <button class="btn btn-outline-secondary btn-sm" id="refreshAuditBtn"><i class="bi bi-arrow-clockwise me-1"></i>Reload</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Timestamp</th><th>Role</th><th>Action</th><th>Target</th><th>Details</th><th>IP Address</th></tr>
+            </thead>
+            <tbody id="fullAuditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Teacher Modal (Add & Edit) -->
+<div class="modal fade" id="teacherModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="teacherForm">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="teacherModalTitle">Add Teacher Account</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="teacherId">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="teacherName">Full Name *</label>
+          <input type="text" class="form-control" id="teacherName" required minlength="2">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="teacherEmail">Email Address *</label>
+          <input type="email" class="form-control" id="teacherEmail" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="teacherBranch">Branch *</label>
+          <select class="form-select" id="teacherBranch" required>
+            <option value="">Select branch...</option>
+            {% for b in branches %}
+            <option value="{{ b.code }}">{{ b.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" id="teacherPassLabel" for="teacherPassword">Password *</label>
+          <div class="password-field-wrap">
+            <input type="password" class="form-control" id="teacherPassword" minlength="8" placeholder="Min. 8 characters" autocomplete="new-password">
+            <button class="password-toggle-btn" type="button" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false" title="Show password">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+          <div class="form-text" id="teacherPassHelp">Leave blank when editing to keep the current password.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="teacherSaveBtn">Save Teacher</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Subject Modal -->
+<div class="modal fade" id="subjectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="subjectForm">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="subjectModalTitle">Add Subject</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="subjectId">
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold" for="subjectCode">Subject Code *</label>
+            <input type="text" class="form-control text-uppercase font-mono" id="subjectCode" placeholder="BCS601" required>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold" for="subjectName">Subject Name *</label>
+            <input type="text" class="form-control" id="subjectName" placeholder="Machine Learning" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="subjectSemester">Semester *</label>
+            <select class="form-select" id="subjectSemester" required>
+              {% for s in range(1, 9) %}<option value="{{ s }}">Semester {{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="subjectBranch">Branch *</label>
+            <select class="form-select" id="subjectBranch" required>
+              <option value="">Select branch...</option>
+              {% for b in branches %}
+              <option value="{{ b.code }}">{{ b.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold" for="subjectTeacher">Assign Teacher</label>
+            <select class="form-select" id="subjectTeacher">
+              <option value="">-- Unassigned --</option>
+            </select>
+            <div class="form-text">Teachers matching the selected branch are listed first.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Subject</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Student Modal (Admin - All Branches) -->
+<div class="modal fade" id="adminStudentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" id="adminStudentForm" novalidate>
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0"><i class="bi bi-person-plus text-primary me-2"></i>Add Student Account</h5>
+          <div class="small text-muted">Register a student into any of the seven engineering branches.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="adminStuAlert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="adminStuName">Full Name *</label>
+            <input type="text" class="form-control" id="adminStuName" placeholder="e.g. Ananya Rao" required minlength="2" maxlength="120">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="adminStuUsn">USN / Student ID *</label>
+            <input type="text" class="form-control text-uppercase font-mono" id="adminStuUsn" placeholder="e.g. 1BG22CS045" required minlength="3" maxlength="32">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="adminStuSemester">Semester *</label>
+            <select class="form-select" id="adminStuSemester" required>
+              <option value="">Select semester...</option>
+              {% for s in range(1, 9) %}<option value="{{ s }}">Semester {{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="adminStuBranch">Branch *</label>
+            <select class="form-select" id="adminStuBranch" required>
+              <option value="">Select branch...</option>
+              {% for b in branches %}
+              <option value="{{ b.code }}">{{ b.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold" for="adminStuEmail">Institutional Email *</label>
+            <input type="email" class="form-control" id="adminStuEmail" placeholder="student@campus.edu" required maxlength="160" autocomplete="email">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="adminStuApproval">Approval Status</label>
+            <select class="form-select" id="adminStuApproval">
+              <option value="approved" selected>Approved</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="adminStuPassword">Password *</label>
+            <div class="password-field-wrap">
+              <input type="password" class="form-control" id="adminStuPassword" placeholder="Min. 8 characters" required minlength="8" maxlength="128" autocomplete="new-password">
+              <button class="password-toggle-btn" type="button" data-toggle-password="adminStuPassword" aria-label="Show password" aria-pressed="false" title="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="adminStuConfirm">Confirm Password *</label>
+            <div class="password-field-wrap">
+              <input type="password" class="form-control" id="adminStuConfirm" placeholder="Re-enter password" required minlength="8" maxlength="128" autocomplete="new-password">
+              <button class="password-toggle-btn" type="button" data-toggle-password="adminStuConfirm" aria-label="Show confirm password" aria-pressed="false" title="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="adminStuSaveBtn">
+          <i class="bi bi-person-check me-1"></i>Register Student
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Assign Branch / Edit User Modal (Admin) -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="editUserForm">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Assign Branch &amp; Semester</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editUserId">
+        <input type="hidden" id="editUserRole">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="editUserName">Name</label>
+          <input type="text" class="form-control" id="editUserName" required minlength="2">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="editUserBranch">Branch *</label>
+          <select class="form-select" id="editUserBranch" required>
+            <option value="">Select branch...</option>
+            {% for b in branches %}
+            <option value="{{ b.code }}">{{ b.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3" id="editUserSemesterWrap">
+          <label class="form-label small fw-semibold" for="editUserSemester">Semester</label>
+          <select class="form-select" id="editUserSemester">
+            {% for s in range(1, 9) %}<option value="{{ s }}">Semester {{ s }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Semester Modal (Add & Edit) -->
+<div class="modal fade" id="semesterModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="semesterForm">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="semesterModalTitle">Add Semester</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="semesterId">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="semesterNumber">Semester Number (1-8) *</label>
+          <input type="number" class="form-control" id="semesterNumber" min="1" max="8" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="semesterName">Display Name *</label>
+          <input type="text" class="form-control" id="semesterName" maxlength="64" placeholder="e.g. Semester 1" required>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="semesterIsActive" checked>
+          <label class="form-check-label small fw-semibold" for="semesterIsActive">Active</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Semester</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/admin.js?v=3"></script>
+{% endblock %}

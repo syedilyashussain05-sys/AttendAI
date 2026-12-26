@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Account Status — AttendAI{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card-clean auth-card text-center">
+    <div class="brand-mark mx-auto mb-3" style="width:48px;height:48px;font-size:1.4rem;">
+      <i class="bi bi-hourglass-split"></i>
+    </div>
+    <h3 class="fw-bold mb-2">Teacher Application Pending</h3>
+    <p class="text-muted small mb-3">
+      Thank you for applying, <strong>{{ user.name }}</strong>. Your teacher account for
+      <strong>{{ user.branch or "your branch" }}</strong> is awaiting approval by an administrator.
+    </p>
+    <div class="alert alert-warning small text-start mb-4 py-2">
+      <i class="bi bi-shield-lock me-1"></i>Until an administrator approves your registration, you cannot approve students, create subjects or attendance sessions, or access the Teacher Workspace.
+    </div>
+    <div class="d-grid gap-2">
+      <button type="button" class="btn btn-primary fw-semibold" id="checkStatusBtn">
+        <i class="bi bi-arrow-clockwise me-1"></i>Check Approval Status
+      </button>
+      <button type="button" class="btn btn-outline-secondary" data-logout="1">
+        <i class="bi bi-box-arrow-right me-1"></i>Sign Out
+      </button>
+    </div>
+    <div id="accountStatusMsg" class="small text-muted mt-3 mb-0"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const msg = document.getElementById("accountStatusMsg");
+  document.getElementById("checkStatusBtn").addEventListener("click", async () => {
+    try {
+      const resp = await fetch("/api/auth/me", { credentials: "same-origin" });
+      if (!resp.ok) { window.location.href = "/login"; return; }
+      const data = await resp.json();
+      const user = data.user || data;
+      if (user.approval_status === "approved") {
+        window.location.href = "/teacher";
+      } else {
+        msg.textContent = "Still awaiting administrator approval. Please check back shortly.";
+      }
+    } catch (_e) {
+      msg.textContent = "Could not check status right now.";
+    }
+  });
+});
+</script>
+{% endblock %}

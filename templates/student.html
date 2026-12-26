@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Student Portal — AttendAI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Welcome, {{ user.name }}</h2>
+      <p class="text-muted small mb-0 font-mono">
+        {{ user.usn }} &middot; Semester {{ user.semester }} &middot; {{ user_branch_label or user.branch or "Branch Unassigned" }}
+      </p>
+    </div>
+    <button class="btn btn-outline-secondary btn-sm align-self-start align-self-md-auto" id="studentRefreshBtn">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+    </button>
+  </div>
+
+  <!-- Approval Status Banner (shown dynamically if pending/rejected) -->
+  <div id="approvalBanner" class="alert d-none mb-4"></div>
+
+  <!-- Navigation Tabs -->
+  <ul class="nav nav-pills portal-nav gap-2 mb-4" id="studentTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#sHome" type="button"><i class="bi bi-camera-video-fill"></i>Mark Attendance</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#sTeachers" type="button"><i class="bi bi-people-fill"></i>Find Teacher</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#sEnroll" type="button"><i class="bi bi-person-bounding-box"></i>Face Enrollment</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#sHistory" type="button"><i class="bi bi-clock-history"></i>My Attendance</button></li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- TAB 1: MARK ATTENDANCE -->
+    <div class="tab-pane fade show active" id="sHome">
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-primary"><i class="bi bi-broadcast"></i></div><div><div class="h4 fw-bold mb-0" id="sKpiLive">0</div><div class="small text-muted">Live Sessions</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-success"><i class="bi bi-check2-circle"></i></div><div><div class="h4 fw-bold mb-0" id="sKpiAttended">0</div><div class="small text-muted">Attended</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-info"><i class="bi bi-graph-up"></i></div><div><div class="h4 fw-bold mb-0" id="sKpiPct">0%</div><div class="small text-muted">Overall %</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card-clean kpi-card"><div class="kpi-icon bg-soft-slate" id="sKpiFaceIcon"><i class="bi bi-person-lock"></i></div><div><div class="h6 fw-bold mb-0" id="sKpiFaceText">Not Set</div><div class="small text-muted">Biometric ID</div></div></div></div>
+      </div>
+
+      <div class="card-clean p-4 mb-4" id="assignedSubjectsCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>My Assigned Subjects</h5>
+            <div class="small text-muted">Subjects assigned by your teacher or administrator for this semester.</div>
+          </div>
+          <span class="badge bg-soft-primary" id="assignedSubjectCount">0 subjects</span>
+        </div>
+        <div id="assignedSubjectsList" class="d-flex flex-wrap gap-2">
+          <span class="small text-muted">Loading assigned subjects...</span>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Live Attendance Sessions (Sem {{ user.semester }} &middot; {{ user.branch or "Unassigned" }})</h5>
+            <div class="small text-muted">Tap a session to complete GPS geofence, liveness &amp; AI face verification.</div>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" id="refreshActiveSessionsBtn">
+            <i class="bi bi-arrow-repeat"></i> Check
+          </button>
+        </div>
+        <div id="activeSessionsList" class="d-grid gap-3">
+          <div class="text-center text-muted py-4 small">Checking for active sessions...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TEACHER DIRECTORY & APPROVAL REQUESTS -->
+    <div class="tab-pane fade" id="sTeachers">
+      <div class="card-clean p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-person-plus-fill text-primary me-2"></i>Teacher Directory</h5>
+            <div class="small text-muted">Find a registered, admin-approved teacher in your branch and request their approval.</div>
+          </div>
+          <div class="d-flex gap-2 w-100 w-md-auto">
+            <div class="input-group input-group-sm flex-grow-1">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input type="text" class="form-control" id="teacherDirectorySearch" placeholder="Search name, email, department or subject...">
+            </div>
+            <select class="form-select form-select-sm" id="teacherDirectoryBranch" style="max-width:150px;">
+              <option value="">All Branches</option>
+            </select>
+          </div>
+        </div>
+        <div id="teacherDirectoryList" class="row g-3">
+          <div class="col-12 text-muted small">Loading approved teachers...</div>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-send-check text-primary me-2"></i>My Approval Requests</h5>
+            <div class="small text-muted">Track requests you have sent to teachers.</div>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" id="refreshApprovalRequestsBtn">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </button>
+        </div>
+        <div id="approvalRequestsList" class="d-grid gap-2">
+          <div class="text-muted small">No approval requests yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: FACE ENROLLMENT -->
+    <div class="tab-pane fade" id="sEnroll">
+      <div class="row g-4 align-items-start">
+        <div class="col-lg-6">
+          <div class="card-clean p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="fw-bold mb-0"><i class="bi bi-shield-lock text-primary me-2"></i>Biometric Face Enrollment</h5>
+              <span class="badge bg-soft-slate" id="enrollStatusBadge">Checking...</span>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border small text-muted mb-3">
+              <div class="fw-semibold text-dark mb-1"><i class="bi bi-info-circle-fill text-primary me-1"></i>Biometric Privacy Notice</div>
+              Your camera captures <strong id="minSamplesText">{{ min_enrollment_samples }}–5</strong> clear frames strictly in memory.
+              Our OpenCV SFace model extracts 128-D numerical embeddings, encrypts them with AES/Fernet, and <strong>immediately discards raw photos</strong>.
+              You can delete your biometric template anytime.
+            </div>
+
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="bioConsentCheck">
+              <label class="form-check-label small fw-medium" for="bioConsentCheck">
+                I consent to encrypted facial embedding storage solely for classroom attendance verification.
+              </label>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button class="btn btn-primary fw-semibold" id="startEnrollCameraBtn">
+                <i class="bi bi-camera-fill me-1"></i>Start Camera
+              </button>
+              <button class="btn btn-outline-primary fw-semibold d-none" id="captureEnrollSampleBtn">
+                <i class="bi bi-record-circle me-1"></i>Capture Sample (<span id="enrollCount">0</span>/5)
+              </button>
+              <button class="btn btn-success fw-semibold d-none" id="submitEnrollBtn">
+                <i class="bi bi-cloud-check-fill me-1"></i>Save Encrypted Face Template
+              </button>
+              <button class="btn btn-outline-danger btn-sm mt-2 d-none" id="deleteFaceBtn">
+                <i class="bi bi-trash3 me-1"></i>Delete My Biometric Template
+              </button>
+            </div>
+
+            <div id="enrollMessage" class="alert d-none mt-3 mb-0 small py-2"></div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card-clean p-4 text-center">
+            <div class="camera-box mb-3" id="enrollCameraBox">
+              <video id="enrollVideo" autoplay playsinline muted></video>
+              <div class="camera-oval-overlay"><div class="camera-oval"></div></div>
+              <div class="camera-status-pill" id="enrollCamStatus">Camera inactive</div>
+            </div>
+            <p class="small text-muted mb-2">
+              Keep your face centered inside the oval in bright, even lighting. Slightly tilt or turn between captures for higher accuracy.
+            </p>
+            <div class="sample-strip mt-2" id="enrollSampleStrip"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: HISTORY -->
+    <div class="tab-pane fade" id="sHistory">
+      <div class="card-clean p-4 mb-4">
+        <h5 class="fw-bold mb-3">Subject-Wise Attendance Summary</h5>
+        <div class="row g-3" id="studentSubjectSummary">
+          <div class="col-12 text-muted small">Loading summary...</div>
+        </div>
+      </div>
+
+      <div class="card-clean p-4">
+        <h5 class="fw-bold mb-3">Personal Attendance Log</h5>
+        <div class="table-responsive">
+          <table class="table table-modern table-hover mb-0">
+            <thead>
+              <tr><th>Date</th><th>Subject</th><th>Session</th><th>Status</th><th>Face Match</th><th>Liveness</th><th>GPS Distance</th></tr>
+            </thead>
+            <tbody id="studentHistoryBody">
+              <tr><td colspan="7" class="text-center text-muted py-4">Loading history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Live Attendance Verification Modal -->
+<div class="modal fade" id="verifyModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="verifyModalTitle">Live Attendance Verification</h5>
+          <div class="small text-muted" id="verifyModalSubtitle"></div>
+        </div>
+        <button type="button" class="btn-close" id="closeVerifyModalBtn" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4 align-items-center">
+          <div class="col-md-6 text-center">
+            <div class="camera-box" id="verifyCameraBox">
+              <video id="verifyVideo" autoplay playsinline muted></video>
+              <div class="camera-oval-overlay"><div class="camera-oval"></div></div>
+              <div class="camera-status-pill" id="verifyCamStatus">Ready for GPS &amp; Camera</div>
+            </div>
+            <div class="progress mt-3 d-none" style="height: 8px;" id="burstProgressWrap">
+              <div class="progress-bar progress-bar-striped progress-bar-animated" id="burstProgressBar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="d-grid gap-2 mb-3">
+              <div class="verify-step is-active" id="vStepGps">
+                <span class="step-badge">1</span>
+                <div>
+                  <div class="fw-semibold small">GPS Classroom Verification</div>
+                  <div class="text-muted" style="font-size:0.78rem;" id="vGpsMsg">Waiting to read device GPS coordinates...</div>
+                </div>
+              </div>
+              <div class="verify-step" id="vStepLiveness">
+                <span class="step-badge">2</span>
+                <div>
+                  <div class="fw-semibold small">Liveness Challenge</div>
+                  <div class="text-muted" style="font-size:0.78rem;" id="vLiveMsg">Random anti-spoofing prompt will appear after GPS lock.</div>
+                </div>
+              </div>
+              <div class="verify-step" id="vStepFace">
+                <span class="step-badge">3</span>
+                <div>
+                  <div class="fw-semibold small">AI Face Recognition &amp; Commit</div>
+                  <div class="text-muted" style="font-size:0.78rem;" id="vFaceMsg">Matches your encrypted SFace biometric template.</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="verifyResultAlert" class="alert d-none small py-2 mb-3"></div>
+
+            <div class="d-grid gap-2">
+              <button type="button" class="btn btn-primary fw-semibold" id="btnCheckGps">
+                <i class="bi bi-geo-alt-fill me-1"></i>Verify GPS &amp; Start Camera
+              </button>
+              <button type="button" class="btn btn-success fw-semibold d-none" id="btnRunLiveness">
+                <i class="bi bi-shield-check me-1"></i>Start Liveness &amp; Mark Attendance
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden canvas used solely in RAM to capture JPEG frames -->
+<canvas id="captureCanvas" class="d-none"></canvas>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/student.js"></script>
+{% endblock %}

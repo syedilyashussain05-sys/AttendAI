@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: ai-attendance-system
+    env: docker
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AUTO_DOWNLOAD_MODELS
+        value: "false"
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: BIOMETRIC_ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@campus.edu
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: attendance-db
+          property: connectionString
+
+databases:
+  - name: attendance-db
+    plan: free
+    databaseName: attendance_db
+    user: attendai

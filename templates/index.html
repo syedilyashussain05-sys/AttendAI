@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}AttendAI — AI Face Recognition & GPS Attendance System{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="hero-badge d-inline-flex align-items-center gap-2 mb-3">
+          <i class="bi bi-cpu-fill"></i> OpenCV YuNet + SFace &middot; Geopy Geofencing
+        </span>
+        <h1 class="display-5 fw-bold lh-sm mb-3">
+          Smart Classroom Attendance with <span class="text-primary">AI Face Recognition</span> &amp; GPS Verification
+        </h1>
+        <p class="lead text-muted mb-4">
+          One unified web platform for admins, teachers, and students. Prevent proxy attendance using
+          pretrained deep facial recognition, live anti-spoofing liveness challenges, and exact geodesic classroom geofencing.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          {% if user %}
+          <a href="/{{ user.role }}" class="btn btn-primary btn-lg px-4 fw-semibold">
+            <i class="bi bi-grid-fill me-2"></i>Go to {{ user.role|title }} Dashboard
+          </a>
+          {% else %}
+          <a href="/login" class="btn btn-primary btn-lg px-4 fw-semibold">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Portal Sign In
+          </a>
+          <a href="/register" class="btn btn-outline-secondary btn-lg px-4 fw-semibold">
+            <i class="bi bi-person-plus me-2"></i>Student Registration
+          </a>
+          {% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-4 mt-4 pt-2 text-muted small fw-medium">
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>No raw photos stored</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>Duplicate-proof DB</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>Mobile &amp; desktop ready</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-mockup">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+            <span class="fw-semibold small"><span class="dot-live"></span>Live Verification Pipeline</span>
+            <span class="badge bg-primary bg-opacity-25 text-info font-mono">HTTPS Ready</span>
+          </div>
+          <div class="d-grid gap-2">
+            <div class="hero-pipeline-step">
+              <div class="kpi-icon bg-primary bg-opacity-25 text-info" style="width:40px;height:40px;font-size:1.1rem;">
+                <i class="bi bi-geo-alt-fill"></i>
+              </div>
+              <div class="flex-grow-1">
+                <div class="fw-semibold small">1. HTML5 Geolocation + Geopy</div>
+                <div class="text-white-50" style="font-size:0.78rem;">Verifies student is within teacher's classroom radius</div>
+              </div>
+              <i class="bi bi-check-circle-fill text-success"></i>
+            </div>
+            <div class="hero-pipeline-step">
+              <div class="kpi-icon bg-warning bg-opacity-25 text-warning" style="width:40px;height:40px;font-size:1.1rem;">
+                <i class="bi bi-activity"></i>
+              </div>
+              <div class="flex-grow-1">
+                <div class="fw-semibold small">2. Randomized Liveness Challenge</div>
+                <div class="text-white-50" style="font-size:0.78rem;">Multi-frame motion, pose &amp; anti-glare checks with nonce</div>
+              </div>
+              <i class="bi bi-check-circle-fill text-success"></i>
+            </div>
+            <div class="hero-pipeline-step">
+              <div class="kpi-icon bg-success bg-opacity-25 text-success" style="width:40px;height:40px;font-size:1.1rem;">
+                <i class="bi bi-person-check-fill"></i>
+              </div>
+              <div class="flex-grow-1">
+                <div class="fw-semibold small">3. Pretrained SFace Recognition</div>
+                <div class="text-white-50" style="font-size:0.78rem;">128-D cosine similarity vs Fernet-encrypted template</div>
+              </div>
+              <i class="bi bi-check-circle-fill text-success"></i>
+            </div>
+            <div class="hero-pipeline-step">
+              <div class="kpi-icon bg-info bg-opacity-25 text-info" style="width:40px;height:40px;font-size:1.1rem;">
+                <i class="bi bi-database-fill-lock"></i>
+              </div>
+              <div class="flex-grow-1">
+                <div class="fw-semibold small">4. Atomic Attendance Commit</div>
+                <div class="text-white-50" style="font-size:0.78rem;">Unique DB constraint prevents duplicates &amp; logs audit trail</div>
+              </div>
+              <i class="bi bi-shield-check text-info"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="modules" class="py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="fw-bold mb-2">Three Role-Based Modules, One Unified URL</h2>
+      <p class="text-muted mb-0">Strict backend authorization isolates Admin, Teacher, and Student capabilities automatically.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card-clean card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-danger mb-3"><i class="bi bi-shield-lock-fill"></i></div>
+          <h5 class="fw-bold">Admin Control Center</h5>
+          <p class="text-muted small mb-3">Centralized governance, user management, and security auditing.</p>
+          <ul class="list-unstyled small text-muted mb-0 d-grid gap-2">
+            <li><i class="bi bi-check2 text-primary me-2"></i>Create &amp; manage teacher accounts</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>Manage subjects, branches &amp; semesters</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>Reset biometrics &amp; review audit logs</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card-clean card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-primary mb-3"><i class="bi bi-easel2-fill"></i></div>
+          <h5 class="fw-bold">Teacher Workspace</h5>
+          <p class="text-muted small mb-3">Launch GPS-fenced sessions and track student attendance effortlessly.</p>
+          <ul class="list-unstyled small text-muted mb-0 d-grid gap-2">
+            <li><i class="bi bi-check2 text-primary me-2"></i>Approve pending student registrations</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>Set GPS pin, radius (m) &amp; duration</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>View percentages &amp; download CSVs</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card-clean card-hover p-4 h-100">
+          <div class="kpi-icon bg-soft-success mb-3"><i class="bi bi-camera-fill"></i></div>
+          <h5 class="fw-bold">Student Portal</h5>
+          <p class="text-muted small mb-3">Fast mobile-friendly check-in directly from any smartphone browser.</p>
+          <ul class="list-unstyled small text-muted mb-0 d-grid gap-2">
+            <li><i class="bi bi-check2 text-primary me-2"></i>Register with Name, USN, Sem &amp; Branch</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>Guided camera face enrollment</li>
+            <li><i class="bi bi-check2 text-primary me-2"></i>Live AI + GPS mark &amp; personal history</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="security" class="py-5">
+  <div class="container">
+    <div class="card-clean p-4 p-lg-5" id="features">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-5">
+          <span class="badge bg-soft-success mb-2 px-3 py-2">Privacy &amp; Security by Design</span>
+          <h3 class="fw-bold mb-3">Engineered to Protect Biometric &amp; Academic Data</h3>
+          <p class="text-muted mb-0">
+            Unlike basic student demos, AttendAI uses production-grade security practices across password storage,
+            biometric encryption, anti-replay challenges, and role-based API enforcement.
+          </p>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="p-3 rounded-3 bg-light h-100">
+                <div class="fw-semibold mb-1"><i class="bi bi-key-fill text-primary me-2"></i>Argon2id + HttpOnly JWT</div>
+                <div class="text-muted small">Memory-hard password hashing and XSS-resistant session cookies.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-3 bg-light h-100">
+                <div class="fw-semibold mb-1"><i class="bi bi-file-earmark-lock-fill text-success me-2"></i>Fernet Encrypted Vectors</div>
+                <div class="text-muted small">Face embeddings encrypted at rest; raw photos discarded in RAM.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-3 bg-light h-100">
+                <div class="fw-semibold mb-1"><i class="bi bi-shield-exclamation text-warning me-2"></i>Anti-Replay Nonces</div>
+                <div class="text-muted small">Single-use 90s liveness challenges stop recorded video replays.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-3 bg-light h-100">
+                <div class="fw-semibold mb-1"><i class="bi bi-database-check text-info me-2"></i>SQLite &rarr; PostgreSQL</div>
+                <div class="text-muted small">Zero-friction local SQLite dev; swap one env var for Postgres prod.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

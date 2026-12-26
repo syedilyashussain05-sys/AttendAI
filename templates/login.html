@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Sign In — AttendAI{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card-clean auth-card">
+    <div class="text-center mb-4">
+      <div class="brand-mark mx-auto mb-3" style="width:48px;height:48px;font-size:1.4rem;">
+        <i class="bi bi-shield-lock"></i>
+      </div>
+      <h3 class="fw-bold mb-1">Welcome Back</h3>
+      <p class="text-muted small mb-0">Choose your role and sign in to continue</p>
+    </div>
+
+    <div id="loginAlert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+
+    <form id="loginForm" novalidate>
+      <div class="mb-3">
+        <span class="form-label small fw-semibold d-block">Select Role *</span>
+        <div class="role-selector" role="radiogroup" aria-label="Select login role">
+          <div>
+            <input type="radio" id="roleAdmin" name="role" value="admin">
+            <label for="roleAdmin"><i class="bi bi-shield-lock"></i><span>Admin</span></label>
+          </div>
+          <div>
+            <input type="radio" id="roleTeacher" name="role" value="teacher">
+            <label for="roleTeacher"><i class="bi bi-person-badge"></i><span>Teacher</span></label>
+          </div>
+          <div>
+            <input type="radio" id="roleStudent" name="role" value="student" checked>
+            <label for="roleStudent"><i class="bi bi-mortarboard"></i><span>Student</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="identifier" class="form-label small fw-semibold" id="identifierLabel">Email Address or Student USN</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+          <input type="text" class="form-control" id="identifier" name="identifier" placeholder="e.g. 1BG22CS001 or student@campus.edu" required autocomplete="username">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="password" class="form-label small fw-semibold">Password</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+          <div class="password-field-wrap">
+            <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+            <button class="password-toggle-btn" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false" title="Show password">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mt-2" id="loginSubmit">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In as Student
+      </button>
+    </form>
+
+    <div class="text-center mt-4 pt-3 border-top small text-muted" id="loginFooterHint">
+      New student? <a href="/register" class="fw-semibold text-decoration-none">Create your student account</a>
+    </div>
+
+    {% if demo_mode %}
+    <div class="mt-3 p-3 rounded-3 bg-light border small">
+      <div class="fw-semibold text-secondary mb-2"><i class="bi bi-info-circle me-1"></i>Quick Demo Accounts (dev mode)</div>
+      <div class="d-grid gap-1 font-mono" style="font-size:0.75rem;">
+        <button type="button" class="btn btn-sm btn-outline-dark text-start demo-fill" data-role="admin" data-email="admin@campus.edu" data-pass="Admin@ChangeMe123">Admin: admin@campus.edu</button>
+        <button type="button" class="btn btn-sm btn-outline-primary text-start demo-fill" data-role="teacher" data-email="teacher@campus.edu" data-pass="Teacher@123">Teacher: teacher@campus.edu</button>
+        <button type="button" class="btn btn-sm btn-outline-success text-start demo-fill" data-role="student" data-email="1BG22CS001" data-pass="Student@123">Student: 1BG22CS001</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/auth.js?v=3"></script>
+{% endblock %}
